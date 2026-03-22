@@ -3,46 +3,64 @@ import Container from 'react-bootstrap/Container';
 import { getRec } from "../../../utils/localStorage";
 
 const Crud = () => {
-    const [forInput, setForInput] = useState({ name: '', email: '', address: '', city: '' })
+
+    const [forInput, setForInput] = useState({
+        name: '',
+        email: '',
+        address: '',
+        city: ''
+    });
+
     const [data, setData] = useState(getRec());
+
+    const [deletedData, setDeletedData] = useState(
+        JSON.parse(localStorage.getItem('deletedRecords')) || []
+    );
+
     const [isEdit, setIsEdit] = useState(false);
-    const [isDelete, setIsDelete] = useState(false);
 
-
+    // input change
     const handleInputChange = (e) => {
-        setForInput({ ...forInput, [e.target.name]: e.target.value })
-    }
+        setForInput({ ...forInput, [e.target.name]: e.target.value });
+    };
 
-    // clear all records
-    const handleClear = (e) => {
+    // clear all
+    const handleClear = () => {
         localStorage.removeItem('records');
+        localStorage.removeItem('deletedRecords');
         setData([]);
-    }
+        setDeletedData([]);
+    };
 
-    // edit record or update record
+    // ADD
+    const handleSubmit = (e) => {
+        e.preventDefault();
+
+        let obj = {
+            ...forInput,
+            id: Date.now()
+        };
+
+        setData([...data, obj]);
+
+        setForInput({ name: '', email: '', address: '', city: '' });
+    };
+
+    // EDIT
     const handleEdit = (id) => {
-        console.log("id", id);
-
         let records = getRec();
 
-        let singleRec = records.find((rec) => {
-            return rec.id === id;
-        });
+        let singleRec = records.find((rec) => rec.id === id);
 
-        console.log("singleRec", singleRec);
-
-        // setForInput(singleRec);
         setIsEdit(true);
-
         setForInput(singleRec);
-    }
+    };
 
+    // UPDATE
     const handleUpdate = (e) => {
         e.preventDefault();
 
-        let records = getRec();
-
-        let updatedRecords = records.map((rec) => {
+        let updatedRecords = data.map((rec) => {
             if (rec.id === forInput.id) {
                 return forInput;
             }
@@ -52,113 +70,127 @@ const Crud = () => {
         setData(updatedRecords);
         setIsEdit(false);
         setForInput({ name: '', email: '', address: '', city: '' });
-    }
+    };
 
-    // delete record
+    // DELETE → move to trash
     const handleDelete = (id) => {
-        console.log("id", id);
 
-        let deleteRec = data.find((d) => {
-            return d.id != id;
-        });
-        console.log("deleteRec", deleteRec);
+        const recordToDelete = data.find(d => d.id === id);
 
-        setIsDelete(deleteRec);
-    }
+        const updatedData = data.filter(d => d.id !== id);
 
-    const handleSubmit = (e) => {
-        e.preventDefault();
+        setData(updatedData);
 
-        let obj = {
-            ...forInput,
-            id: Date.now()
-        }
+        setDeletedData([...deletedData, recordToDelete]);
+    };
 
-        setData([...data, obj]);
+    // RESTORE
+    const handleRestore = (id) => {
 
-        alert('Record added successfully');
+        const recordToRestore = deletedData.find(d => d.id === id);
 
-        setForInput({ name: '', email: '', address: '', city: '' });
-    }
+        setDeletedData(deletedData.filter(d => d.id !== id));
 
+        setData([...data, recordToRestore]);
+    };
+
+    // RESTORE + EDIT
+    const handleRestoreEdit = (id) => {
+
+        const record = deletedData.find(d => d.id === id);
+
+        setDeletedData(deletedData.filter(d => d.id !== id));
+
+        setData([...data, record]);
+
+        setIsEdit(true);
+        setForInput(record);
+    };
+
+    // save main data
     useEffect(() => {
         localStorage.setItem('records', JSON.stringify(data));
     }, [data]);
 
-    return (
+    // save deleted data
+    useEffect(() => {
+        localStorage.setItem('deletedRecords', JSON.stringify(deletedData));
+    }, [deletedData]);
 
+    return (
         <>
             <Container>
 
+                {/* FORM */}
                 {
                     isEdit ? <>
                         <h2>Edit Record</h2>
                         <form className="row g-3" onSubmit={handleUpdate}>
                             <div className="col-md-6">
-                                <label htmlFor="name" className="form-label">Name</label>
-                                <input type="text" className="form-control" id="name" placeholder="Enter your name" name="name" value={forInput.name} onChange={handleInputChange} required />
+                                <input type="text" className="form-control" name="name" value={forInput.name} onChange={handleInputChange} placeholder="Name" required />
                             </div>
+
                             <div className="col-md-6">
-                                <label htmlFor="email" className="form-label">Email</label>
-                                <input type="email" className="form-control" id="email" placeholder="Enter your email" name="email" value={forInput.email} onChange={handleInputChange} required />
+                                <input type="email" className="form-control" name="email" value={forInput.email} onChange={handleInputChange} placeholder="Email" required />
                             </div>
+
                             <div className="col-md-6">
-                                <label htmlFor="address" className="form-label">Address</label>
-                                <input type="text" className="form-control" id="address" placeholder="Enter your address" name="address" value={forInput.address} onChange={handleInputChange} required />
+                                <input type="text" className="form-control" name="address" value={forInput.address} onChange={handleInputChange} placeholder="Address" required />
                             </div>
+
                             <div className="col-md-6">
-                                <label htmlFor="city" className="form-label">City</label>
-                                <select className="form-select" id="city" placeholder="Select your city" name="city" value={forInput.city} onChange={handleInputChange} required>
+                                <select className="form-select" name="city" value={forInput.city} onChange={handleInputChange} required>
                                     <option value="">Select City</option>
                                     <option value="Surat">Surat</option>
                                     <option value="Ahmedabad">Ahmedabad</option>
                                     <option value="Vadodara">Vadodara</option>
                                 </select>
                             </div>
+
                             <div className="col-12">
-                                <button type="submit" className="btn btn-primary">Update</button>
+                                <button className="btn btn-primary">Update</button>
                             </div>
                         </form>
                     </> : <>
                         <h2>Add Record</h2>
                         <form className="row g-3" onSubmit={handleSubmit}>
                             <div className="col-md-6">
-                                <label htmlFor="name" className="form-label">Name</label>
-                                <input type="text" className="form-control" id="name" placeholder="Enter your name" name="name" value={forInput.name} onChange={handleInputChange} required />
+                                <input type="text" className="form-control" name="name" value={forInput.name} onChange={handleInputChange} placeholder="Name" required />
                             </div>
+
                             <div className="col-md-6">
-                                <label htmlFor="email" className="form-label">Email</label>
-                                <input type="email" className="form-control" id="email" placeholder="Enter your email" name="email" value={forInput.email} onChange={handleInputChange} required />
+                                <input type="email" className="form-control" name="email" value={forInput.email} onChange={handleInputChange} placeholder="Email" required />
                             </div>
+
                             <div className="col-md-6">
-                                <label htmlFor="address" className="form-label">Address</label>
-                                <input type="text" className="form-control" id="address" placeholder="Enter your address" name="address" value={forInput.address} onChange={handleInputChange} required />
+                                <input type="text" className="form-control" name="address" value={forInput.address} onChange={handleInputChange} placeholder="Address" required />
                             </div>
+
                             <div className="col-md-6">
-                                <label htmlFor="city" className="form-label">City</label>
-                                <select className="form-select" id="city" placeholder="Select your city" name="city" value={forInput.city} onChange={handleInputChange} required>
+                                <select className="form-select" name="city" value={forInput.city} onChange={handleInputChange} required>
                                     <option value="">Select City</option>
                                     <option value="Surat">Surat</option>
                                     <option value="Ahmedabad">Ahmedabad</option>
                                     <option value="Vadodara">Vadodara</option>
                                 </select>
                             </div>
+
                             <div className="col-12">
-                                <button type="submit" className="btn btn-primary">Submit</button>
+                                <button className="btn btn-primary">Submit</button>
                             </div>
                         </form>
                     </>
                 }
 
-                <button onClick={handleClear}>
+                <br />
+                <button onClick={handleClear} className="btn btn-dark">
                     Clear All
                 </button>
 
-                <br />
-                <br />
                 <hr />
-                <br />
 
+                {/* MAIN TABLE */}
+                <h3>Records</h3>
                 <table className="table table-bordered">
                     <thead>
                         <tr>
@@ -169,16 +201,54 @@ const Crud = () => {
                             <th>Actions</th>
                         </tr>
                     </thead>
+
                     <tbody>
-                        {data.map((d, index) => (
-                            <tr key={index + 1}>
+                        {data.map((d) => (
+                            <tr key={d.id}>
                                 <td>{d.name}</td>
                                 <td>{d.email}</td>
                                 <td>{d.address}</td>
                                 <td>{d.city}</td>
                                 <td>
-                                    <button className="btn btn-primary" onClick={(e) => handleEdit(d.id)}>Edit</button>
-                                    <button className="btn btn-danger" onClick={() => handleDelete(index)}>Delete</button>
+                                    <button className="btn btn-primary me-2" onClick={() => handleEdit(d.id)}>Edit</button>
+
+                                    <button className="btn btn-danger" onClick={() => handleDelete(d.id)}>Delete</button>
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+
+                <hr />
+
+                {/* RECENTLY DELETED */}
+                <h3>Recently Deleted</h3>
+                <table className="table table-bordered">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Address</th>
+                            <th>City</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {deletedData.map((d) => (
+                            <tr key={d.id}>
+                                <td>{d.name}</td>
+                                <td>{d.email}</td>
+                                <td>{d.address}</td>
+                                <td>{d.city}</td>
+                                <td>
+                                    <button className="btn btn-success me-2" onClick={() => handleRestore(d.id)}>
+                                        Restore
+                                    </button>
+
+                                    <button className="btn btn-warning" onClick={() => handleRestoreEdit(d.id)}>
+                                        Restore & Edit
+                                    </button>
                                 </td>
                             </tr>
                         ))}
@@ -187,44 +257,7 @@ const Crud = () => {
 
             </Container>
         </>
-
-
-    )
-}
+    );
+};
 
 export default Crud;
-
-
-// <Container>
-//     <h1 className="text-center my-4">React CRUD Operations</h1>
-//     <Form onSubmit={handleSubmit}>
-//         <Form.Group className="mb-3" controlId="formBasicName">
-//             <Form.Label>Name</Form.Label>
-//             <Form.Control type="text" placeholder="Enter name" value={forInput.name} onChange={handleInputChange}/>
-//         </Form.Group>
-
-//         <Form.Group className="mb-3" controlId="formBasicEmail">
-//             <Form.Label>Email address</Form.Label>
-//             <Form.Control type="email" placeholder="Enter email" value={forInput.email} onChange={handleInputChange}/>
-//         </Form.Group>
-
-//         <Form.Group className="mb-3" controlId="formBasicAddress">
-//             <Form.Label>Address</Form.Label>
-//             <Form.Control type="text" placeholder="Enter address" value={forInput.address} onChange={handleInputChange}/>
-//         </Form.Group>
-
-//         <Form.Group className="mb-3" controlId="formBasicCity">
-//             <Form.Label>City</Form.Label>
-//             <Form.Select aria-label="Default select example" value={forInput.city} onChange={handleInputChange}>
-//                 <option>Open this select menu</option>
-//                 <option value="Surat">Surat</option>
-//                 <option value="Ahmedabad">Ahmedabad</option>
-//                 <option value="Vadodara">Vadodara</option>
-//             </Form.Select>
-//         </Form.Group>
-
-//         <Button variant="primary" type="submit">
-//             Submit
-//         </Button>
-//     </Form>
-// </Container>
